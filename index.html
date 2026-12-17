@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Подставь Деда • Морозный отдел</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#091434;color:white;font: bold 16px 'Courier New',monospace;text-align:center;overflow-x:hidden}
+canvas,svg{image-rendering:pixelated;display:block}
+#scene,#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+header{position:absolute;inset:0 0 auto;display:flex;align-items:center;padding:clamp(16px,3vw,42px);gap:12px;z-index:2}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto;font-size:18px;letter-spacing:1px;text-shadow:2px 3px #081534}
+button{color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+.ctrl{display:flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 12px;border:2px solid #6784c4;background:#122655;box-shadow:0 4px #050f2e,inset 0 -4px #0b1940;border-radius:5px}
+.ctrl:hover{background:#26458a}
+button:focus-visible{outline:3px dashed #ffe695;outline-offset:6px}
+main{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:max(560px,100svh);padding:75px 0 42px}
+h1{margin:0;width:min(87vw,84vh,870px)}
+#heading{width:100%;filter:drop-shadow(0 5px #050e32)}
+p{font-size:clamp(15px,2.4vh,24px);line-height:1.45;color:#d4e5ff;text-shadow:2px 2px #0b1c50;margin:2.4vh 12px 0;text-wrap:balance}
+#push{position:relative;background:none;border:none;padding:0;width:min(81vw,54vh,530px);margin:clamp(24px,5vh,60px) 0 3vh;filter:drop-shadow(0 12px 16px #09193d66);-webkit-tap-highlight-color:transparent}
+#push canvas{width:100%}
+#lid{position:absolute;inset:0;transition:transform .1s,filter .15s}
+#push:hover #lid{transform:translateY(-2%);filter:brightness(1.12)}
+#push:active #lid,#push.down #lid{transform:translateY(12%);filter:brightness(.93)}
+.hint{display:flex;align-items:center;gap:11px;text-shadow:0 2px 2px #071337,0 0 5px #071337;font-size:17px}
+kbd{font:inherit;border:2px solid #afccff;box-shadow:0 3px #6c8ccc;background:#132b60;padding:5px 12px;border-radius:5px;font-size:14px;letter-spacing:1px}
+.touch{display:none}
+dialog{background:#102455;color:white;border:4px solid #a9d8ff;padding:24px;width:min(92vw,480px);box-shadow:0 0 0 5px #081534,0 12px #040d29;max-height:80svh}
+dialog::backdrop{background:#030b28aa}
+dialog .ctrl{margin:auto}
+h2{font-size:21px;color:#ffe490;margin:4px 0 18px}
+article{border-top:2px dashed #45649d;padding:18px 0;line-height:1.45}
+article b{color:#8de9ff}
+article p{font-size:17px;margin:9px 0}
+@media(max-width:600px){.brand{font-size:13px;gap:6px}header{gap:7px}.ctrl{padding:0 9px;height:40px}.name{display:none}h1{width:94vw}p{max-width:330px;font-size:17px}}
+@media(pointer:coarse){.hint{display:none}.touch{display:block;text-shadow:0 2px 2px #071337,0 0 5px #071337}}
+@media(max-height:560px){main{min-height:500px}h1{width:min(70vw,400px)}#push{width:224px}}
+
+.active main{padding: max(78px,11svh) 0 0;justify-content:flex-start}
+.active h1{width:min(78vw,65vh,690px)}
+.active main>p{font-size:clamp(14px,2.4vh,23px);color:#fff59b;background:#081737ed;border:2px solid #728bcc;padding:6px 12px;margin:2vh 6px 0}
+.active #push{width:min(64vw,46vh,470px);margin:3vh 0}
+.active .hint,.active .touch{display:none}
+#verdict{width:min(94vw,640px);padding:12px 15px;border:3px solid #9ed5ff;background:#0b1c48f7;box-shadow:0 5px #061232;line-height:1.35;font-size:clamp(14px,2.15vh,19px);margin-bottom:20px}
+#verdict b{color:#8cfbc6}
+#verdict div{margin:5px 0;color:#ffefa3}
+#reset{margin-top:14px}#reset[hidden]{display:none}section{margin-top:18px}
+@media(max-height:650px){.active #push{width:min(60vw,36vh);margin:1vh 0}.active main>p{margin-top:1vh}.active main{padding-top:76px}#verdict{padding:7px}}
+@media(max-width:600px){.active main{padding-top:15svh}.active h1{width:93vw}.active #push{margin:5vh 0}.active main>p{max-width:85vw}}
+</style>
+<canvas id="scene"></canvas><canvas id="snow"></canvas>
+<header>
+<div class="brand"><canvas id="logo" width="13" height="15" style="width:39px"></canvas>МОРОЗНЫЙ ОТДЕЛ</div>
+<button class="ctrl" id="sound" aria-label="Звук" aria-pressed="true"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path d="M1 8h4l6-5v16l-6-5H1z"/><path id="waves" stroke="white" fill="none" stroke-width="2" d="M14 7q4 4 0 8M17 4q7 7 0 14"/></svg></button>
+<button class="ctrl" id="archive" aria-label="Архив дел"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5V3h6l2 2h8v12H2zM2 8h16"/></svg><span class="name">Дела</span><span id="count">0</span></button>
+</header>
+<main>
+<h1 aria-label="Подставь Деда"><canvas id="heading"></canvas></h1>
+<p>Спиши свои косяки за год на Деда Мороза</p>
+<button id="push" aria-label="Подставить Деда Мороза"><canvas id="base" width="120" height="82"></canvas><canvas id="lid" width="120" height="82"></canvas></button>
+<div class="hint">Жми на кнопку или <kbd>ПРОБЕЛ</kbd></div><div class="touch">Жми на кнопку!</div>
+<div id="verdict" aria-live="polite" hidden></div></main>
+<dialog id="report" aria-labelledby="title"><h2 id="title"></h2><button class="ctrl" id="closeReport">Закрыть</button><button class="ctrl" id="reset">Успокоить деревню</button><section></section></dialog>
+<script>
+const $=s=>document.querySelector(s),ctx=s=>$(s).getContext('2d')
+let c
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function oval(x,y,a,b,color){
+ for(let i=-b;i<=b;i++){let r=Math.round(a*Math.sqrt(1-(i/(b+.2))**2));rect(x-r,y+i,2*r,1,color)}
+}
+const letters={П:[31,27,27,27,27,27,27],О:[14,27,27,27,27,27,14],Д:[14,10,10,10,27,31,17],С:[15,24,24,24,24,24,15],Т:[31,31,4,4,4,4,4],А:[14,27,27,31,27,27,27],В:[30,27,27,30,27,27,30],Ь:[24,24,24,30,27,27,30],Е:[31,24,24,30,24,24,31]}
+c=ctx('#heading');c.canvas.width=225;c.canvas.height=28
+for(let [dy,color] of [[5,'#081539'],[3,'#467acb'],[2,'#90caff'],[0,'#fff']]){
+ let x=0
+ for(let ch of 'ПОДСТАВЬ ДЕДА'){
+ if(ch===' '){x+=12;continue}
+ letters[ch].forEach((row,y)=>{for(let i=0;i<5;i++)if(row&(16>>i))rect(x+i*3,y*3+dy,3,3,color)})
+ x+=18
+ }}
+c=ctx('#logo')
+rect(5,12,3,3,'#e78953')
+for(let i=0;i<3;i++)for(let y=0;y<5;y++)rect(6-i-y,3+i*3+y,1+2*(i+y),1,['#96ffc6','#38d392','#16a982'][i])
+rect(6,0,1,3,'gold');rect(5,1,3,1,'gold')
+for(let [x,y] of [[5,6],[8,9],[3,12]])rect(x,y,2,2,'#ff5656')
+c=ctx('#base')
+const ink='#070f2c'
+oval(60,61,59,20,ink);rect(1,46,118,15,ink)
+oval(60,46,59,22,ink)
+for(let i=0;i<13;i++)oval(60,59-i,56,19,'#303963')
+for(let [x,w,k] of [[6,4,'#586996'],[14,6,'#8293bc'],[20,3,'#b3d2ee'],[29,7,'#515c88'],[71,10,'#202747'],[92,6,'#525e88'],[107,4,'#829ac7']])rect(x,49,w,x<12||x>100?16:x<25||x>90?22:26,k)
+for(let [y,a,b,k] of [[49,56,20,'#111936'],[47,56,20,'#839acc'],[45,56,20,'#d7efff'],[44,54,19,'#95abd5'],[46,49,17,ink]])oval(60,y,a,b,k)
+for(let x of [12,26,94,108])oval(x,x===12||x===108?54:59,2,1,'#435079')
+c=ctx('#lid')
+for(let y=44;y>=21;y--)oval(60,y,47,19,ink)
+for(let y=43;y>=22;y--)oval(60,y,44,17,'#a90928')
+for(let [x,w,k,h] of [[17,3,'#d91025',25],[21,5,'#ff3230',30],[26,3,'#ff7361',32],[29,7,'#ed1324',33],[36,9,'#d60e20',35],[45,22,'#bb0921',37],[78,12,'#8e0925',32],[98,3,'#f52829',28]])rect(x,21,w,h,k)
+oval(60,24,44,18,'#ff2227');oval(60,21,44,17,'#ff8770');oval(60,22,42,16,'#ff493c');oval(60,23,41,15,'#ff3029')
+rect(30,13,7,2,'#fff4cd');rect(37,11,8,2,'#fff4cd');rect(26,15,4,3,'#fff4cd')
+function frostLine(x,y,u,v){
+ for(let i=0;i<=24;i++)rect(59+x+(u-x)*i/24,21+y+(v-y)*i/24,3,2,'#fff7dd')
+}
+for(let s of [-1,1]){
+ frostLine(0,0,0,11*s)
+ for(let t of [-1,1]){
+ frostLine(0,7*s,5*t,9*s)
+ frostLine(0,0,16*t,6*s)
+ frostLine(10*t,4*s,11*t,8*s)
+ frostLine(10*t,4*s,16*t,2*s)
+ }
+}
+let W,H,seed
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+function pine(x,y,h,layer,lit=false){
+ const dark=['#254786','#163472','#0a2051','#061538'][layer]
+ rect(x-h*.04,y-h*.6,h*.08,h*.61,dark)
+ for(let j=4;j>=0;j--){
+ let top=y-h+j*h*.143,len=h*(.23+j*.034)
+ for(let i=0;i<len;i++){
+ let r=Math.floor(i*(.43+.06*j)+rand()*2)
+ rect(x-r,top+i,2*r+1,2,dark)
+ if(layer>=2&&i<len*.89){
+ rect(x-r,top+i,2*r+1,1,layer===3?'#214a91':'#4379bd')
+ if(i<len*.73)rect(x-r,top+i,r+1,1,layer===3?'#507ecd':'#8fc5fa')
+ }}
+ if(lit)for(let k=-2;k<=2;k++){
+ let a=x+k*len*.15,b=top+len*(.71-.04*k*k)+rand()*2
+ let color=['#ff5055','#fff484','#49ffee','#ff9956'][Math.floor(rand()*4)]
+ c.shadowBlur=6;c.shadowColor=color;rect(a,b,2,2,color);c.shadowBlur=0
+ }}
+}
+function cabin(x,y,w){
+ c.save();c.translate(x,y);c.scale(w/50,w/50)
+ rect(-23,-24,46,24,'#0c163a')
+ for(let i=0;i<7;i++)rect(-22,-22+i*3,44,2,'#432848')
+ rect(12,-41,6,16,'#211b3c');rect(11,-42,8,2,'#d7f6ff')
+ for(let i=0;i<25;i++){
+ rect(-i,-46+i,i*2,2,'#251c41')
+ rect(-i-4,-48+i,5,6,'#82b5ef');rect(i,-48+i,5,6,'#6392e2')
+ rect(-i-4,-49+i,5,3,'#ecffff');rect(i,-49+i,5,3,'#c9e8ff')
+ }
+ for(let a of [-14,0,14]){
+ let b=a?-17:-33
+ c.shadowColor='#ff8828';c.shadowBlur=10
+ rect(a-4,b,8,10,'#ffc450');c.shadowBlur=0
+ rect(a-3,b+1,6,7,'#fff797');rect(a-1,b,1,10,'#a74727');rect(a-4,b+4,8,1,'#a74727')
+ rect(a-5,b+10,10,2,'#bddfff')
+ }
+ rect(-4,-15,8,15,'#151430')
+ c.restore()
+}
+const flakes=Array.from({length:145},()=>[Math.random(),Math.random(),Math.random()])
+function landscape(){
+ seed=318
+ W=Math.round(innerWidth/Math.max(2,innerHeight/265));H=Math.round(innerHeight/Math.max(2,innerHeight/265))
+ for(let id of ['#scene','#snow']){$(id).width=W;$(id).height=H}
+ c=ctx('#scene')
+ let sky=c.createLinearGradient(0,0,0,H)
+ ;['#070e2c','#102059','#25499c','#749fee','#c8ebff'].forEach((col,i)=>sky.addColorStop(i/4,col))
+ rect(0,0,W,H,sky)
+ for(let i=0;i<W*.65;i++){
+ let x=rand()*W,y=rand()*H*.68
+ rect(x,y,1,1,'#a2caff')
+ if(i%14===0){rect(x-2,y,5,1,'#85b9ff');rect(x,y-2,1,5,'#85b9ff');rect(x,y,1,1,'white')}
+ }
+ if(W>310){
+ let x=W*.84,y=H*.225
+ c.shadowColor='#b5e5ff';c.shadowBlur=18;oval(x,y,13,13,'#fffad9');c.shadowBlur=0
+ oval(x-5,y-4,3,2,'#f3e8bd');oval(x+4,y+6,2,2,'#f3e8bd')
+ }
+ for(let l=0;l<2;l++){
+ for(let x=0;x<W;x+=3){
+ let y=H*(.64+.07*l)+8*Math.sin(x*.05+l*4)+7*Math.cos(x*.025)
+ rect(x,y,3,H,['#254786','#163472'][l]);pine(x,y+3,8+rand()*22,l)
+ }}
+ for(let x=0;x<W;x++)rect(x,H*.73+5*Math.sin(x*.03),1,H,'#85bafa')
+ for(let x=0;x<W;x+=7)pine(x,H*.76,20+rand()*30,2)
+ let size=Math.min(1,W/400)
+ for(let s of [-1,1]){
+ let edge=s===1?0:W
+ for(let i=0;i<8;i++)pine(edge+s*rand()*W*.21,H*.81,(45+rand()*65)*size,2)
+ cabin(edge+s*W*.232,H*.79,33*size)
+ cabin(edge+s*W*.145,H*.83,55*size)
+ }
+ for(let x=0;x<W;x++){
+ let y=H*.84+Math.cos((x-W/2)*.014)*12
+ rect(x,y,1,H,'#cbecff');rect(x,y+3,1,H,'#74a7eb');rect(x,y+8+Math.sin(x*.06)*4,1,H,'#4779d0')
+ rect(x,H*.94+Math.cos(x*.031)*6,1,H,'#2953a3')
+ }
+ for(let i=0;i<140;i++)rect(rand()*W,H*(.88+rand()*.12),rand()*6,1,'#92c6ff88')
+ for(let s of [-1,1]){
+ let edge=s===1?0:W
+ pine(edge+s*W*.072,H*.90,Math.min(H*.53,W*.32),3,true)
+ pine(edge,H*.96,Math.min(H*.42,W*.23),3)
+ pine(edge+s*W*.135,H*.97,Math.min(H*.22,W*.14),3)
+ }
+}
+landscape();window.addEventListener('resize',()=>{landscape();if(reduced)snow(0)})
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const stages=['Мандариновый град','Гуси захватили воздушное пространство','НЛО ворует ёлки','Дед вышел на орбиту','Кот проглотил Луну','Открылся портал в январь','Вторжение космических оливье','Северное сияние ушло на рейв','Снег пошёл обратно','Салют из подарков','Гуси научились клонировать Деда','Ёлки покинули планету']
+let level=0,started=0
+const palette={r:'#f12439',o:'#ff871c',y:'#ffdb44',w:'#fffdf1',b:'#12132d',i:'#95caff',g:'#11bc78',l:'#a6ff60',p:'#ff70ba',a:'#47efff',v:'#8745ec',s:'#ffb18a'}
+const sprites={
+ fruit:['     gglll','   oogoooo','  oyyyyooo',' oyooyooooo',' oyoooooooo',' oooooooooo',' ooooooooor','  ooooooor','   rrrrrr'],
+ goose:['         rr w','        rrrr','        wwww','        wwbwoo','        ww ooo','        ww',' w      ww',' wwiiii ww','  wwwwwwww','   iiiiii','    o  o','   oo oo'],
+ dad:['    wrrr','     rrrr','   wwwwwww','   wbsbsbw','   wwsosww','   wwwwwww',' wr wwwww rw','  rr www rr','  rrrrwrrr','  bbbbybbb','  rrrrrrrr','   bb  bb'],
+ cat:[' o         o',' oyo       oyo',' oyyoooooooyyo',' ooorrroorrooo',' ooooooooooooo',' owwbooooobwwo',' owwboowoobwwo',' ooooowppwoooo','wwwowwwwwwwowww',' oowwwbbbwwwoo','  owwwwwwwwwo','   wwwwwwwww'],
+ ship:['      aaa','    aaiiiaa','   ailllllia','   ailblblia','  iiillllliii',' vviiiiiiiiivv','vyyvppvaavvyyvv','  vvvvvvvvvvv'],
+ salad:['  y w  l r',' wlrwyywllw','lwywwlrwrywl','aaaaaaaaaaaa',' iiiiiiiiii','  vvvvvvvv','   iiiiii'],
+ gift:['  yy  yy',' y  yy  y','rrrryyrrrr','rrrryyrrrr',' ppprrppp',' rrryyrrr',' rrryyrrr',' rrryyrrr']
+}
+function sprite(key,x,y,size,angle=0,flip=1){
+ c.save();c.translate(Math.round(x),Math.round(y));c.rotate(angle);c.scale(size*flip,size)
+ const rows=sprites[key]
+ rows.forEach((row,j)=>{for(let i=0;i<row.length;i++)if(row[i]!==' ')rect(i-6,j-5,1,1,palette[row[i]])})
+ c.restore()
+}
+const wrap=(x,m)=>(x%m+m)%m
+function chaos(ms){
+ if(!level)return
+ let t=reduced?1:(ms-started)/1000,n=Math.min(level,36),s=Math.min(1,W/320),wave=Math.sin
+ const side=W<270?.085:.14
+ if(level>12){
+  const kinds=['goose','salad','cat','dad','gift','fruit','ship']
+  for(let i=0;i<Math.min(level-12,16);i++){
+   const a=t*(1+i%3)*.65+i*2.4
+   sprite(kinds[(level+i)%7],W*(.5+.43*Math.cos(a)),H*(.51+.39*wave(a)),1.6+wave(t+i)*.5,a)
+  }
+ }
+ if(level>=8){
+  for(let i=0;i<16;i++){
+   c.fillStyle='hsla('+((i*24+t*50)%360)+',100%,64%,.13)'
+   c.beginPath();c.moveTo(W/2,H*.58)
+   for(let j=0;j<2;j++){let a=t*.3+i*.393+j*.19;c.lineTo(W/2+Math.cos(a)*W*2,H*.58+wave(a)*H*2)}
+   c.fill()
+  }
+ }
+ if(level>=6){
+  c.save();c.translate(W*.5,H*.59);c.scale(Math.min(W*.46,H*.38),H*.25)
+  for(let i=0;i<38;i++){
+   let a=t*.75+i*.165
+   c.fillStyle=i%2?'#ff7acd':'#62fff8'
+   c.fillRect(Math.cos(a),wave(a),.04,.05)
+  }
+  c.restore()
+ }
+ if(level>=5){
+  const k=Math.max(1.6,3*s)
+  sprite('cat',W*(1-side),H*.226+wave(t*3)*4,k,wave(t*2)*.13)
+  sprite('fruit',W*(1-side),H*.226+wave(t*3)*4+5*k,k*.54)
+ }
+ if(level>=3){
+  let x=W*side+wave(t)*W*.03,y=H*(.31+.035*wave(t*2))
+  c.fillStyle='#56ffbe55';c.beginPath();c.moveTo(x,y);c.lineTo(x-25*s,H*.8);c.lineTo(x+25*s,H*.8);c.fill()
+  c.save();c.translate(x,y+(H*.75-y)*(.55+.35*wave(t*2)));c.rotate(wave(t*5)*.24)
+  c.drawImage($('#logo'),-10*s,-12*s,20*s,24*s);c.restore()
+  sprite('ship',x,y,Math.max(1.4,s*3))
+ }
+ if(level>=4){
+  for(let i=0;i<(level>=11?5:1);i++){
+   const a=t*(1+n*.03)+i*1.25,x=W*(.5+.405*Math.cos(a)),y=H*(.54+.34*wave(a))
+   for(let j=1;j<=6;j++)rect(x-3,y+10+j*2,6,3,j<4?'#ffe253':'#ff5222')
+   sprite('dad',x,y,Math.max(1.45,s*2.35),wave(a)*.5)
+  }
+ }
+ if(level>=2)for(let i=0;i<Math.min(14,level+1);i++){
+  let x=wrap(t*(25+n)+i*(W+36)/Math.min(14,level+1),W+36)-18
+  sprite('goose',x,H*.14+wave(t*4+i)*7,1.5,Math.cos(t*6+i)*.12)
+ }
+ if(level>=7)for(let i=0;i<6;i++)sprite('salad',W*(.5+.44*Math.cos(t+i*1.047)),H*(.55+.28*wave(t+i*1.047)),1.6,t+i)
+ if(level>=12)for(let i=0;i<9;i++){
+  c.save();c.translate(W*((i*.618)%1),H-wrap(t*47+i*51,H));c.rotate(t+i)
+  c.drawImage($('#logo'),-9,-11,18,22);c.restore()
+ }
+ for(let i=0;i<Math.min(54,5+n*2);i++){
+  const y=wrap((level>=9?-1:1)*t*(19+i%6*7)+i*83,H+24)-12
+  sprite('fruit',wrap(i*137+wave(t+i)*10,W),y,.65+(i%4)*.21,t+i)
+ }
+ if(level>=10)for(let i=0;i<4;i++){
+  let r=wrap(t*.76+i*.25,1)
+  c.globalAlpha=1-r
+  for(let j=0;j<12;j++){
+   let a=j*Math.PI/6
+   sprite('gift',W*(i%2?.88:.12)+Math.cos(a)*r*70,H*(i<2?.36:.68)+wave(a)*r*70+r*r*30,1,a+t)
+  }
+  c.globalAlpha=1
+ }
+}
+
+function snow(t){
+ c=ctx('#snow');c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H)
+ chaos(t)
+ for(let [x,y,z] of flakes){
+ let size=z>.91?2:1
+ rect(x*W+Math.sin(t*.001+x*75)*5,wrap(y*H+(level>=9?-1:1)*t*(.005+z*.014),H),size,size,z>.6?'#ffffffcc':'#c3dfff88')
+ }
+ if(!reduced)requestAnimationFrame(snow)
+}
+snow(0)
+const crimes=['ответил «и тебя» на поздравление от банка','съел весь сыр, пока тёр его в салат','поставил будильник на 7 утра и начал новую жизнь в 14:36','написал «уже выхожу» из ванны','открыл рабочий чат и притворился ёлкой','продал на Авито подарок от Тайного Санты его же дарителю','трижды начал худеть с одного и того же понедельника','съел шоколадки из адвент-календаря за 11 минут','записал голосовое на 8 минут со словами «короче говоря»','оставил одну пельмешку, чтобы не мыть кастрюлю','назвал файл «финал_точно_7» и ушёл в отпуск','сказал «давайте после праздников» ещё в марте']
+const sentences=['отогреть дыханием весь Новосибирск','до весны работать курьером у снеговика','вернуть горошек из оливье в родные стручки','лично извиниться перед каждым днём недели','надеть на сороконожку 20 пар валенок','выучить наизусть состав майонеза и спеть его под бой курантов','распутать гирлянду в боксёрских перчатках','сыграть селёдку в районной постановке «Под шубой»','провести январь в режиме энергосбережения в холодильнике','выдать каждому мандарину свидетельство о рождении','собрать ёлку обратно из осыпавшихся иголок','объяснить коту, зачем вообще нужна ёлка']
+crimes.push(
+ 'вынес ёлку в мае под видом рассады',
+ 'поставил холодец на вибрацию и ушёл спать',
+ 'шепнул «ты следующий» последнему мандарину',
+ 'принёс на корпоратив свой корпоратив',
+ 'вызвал такси до холодильника и занял заднее сиденье',
+ 'поставил лайк собственному больничному',
+ 'сдал куранты в ломбард за три минуты до полуночи',
+ 'вписал кота в график дежурств и уехал на Бали',
+ 'надел на селёдку пуховик, пока шуба была в химчистке',
+ 'включил бой курантов на скорости 0,25 ради длинного желания',
+ 'собрал за столом всю семью и попросил назвать код из СМС',
+ 'выдал голубя за дрон и снял свадьбу за батон',
+ 'перевёл бабушке один рубль с комментарием «за детство»',
+ 'сфоткал салют на домофон и выложил все 86 дублей',
+ 'заменил звезду на ёлке на значок «идёт запись встречи»',
+ 'укусил шоколадного зайца и обвёл его мелом',
+ 'ворвался в детский хоровод со словами «я тут за женщиной»',
+ 'взял ипотеку на пряничный домик и съел первый взнос',
+ 'признался в любви умной колонке и попросил забыть сеть',
+ 'переименовал рабочий чат в «Семья» и вышел из семьи',
+ 'попросил у золотой рыбки ещё три выходных и сковородку',
+ 'связал шарф из проводов и обесточил Омск',
+ 'положил под ёлку записку «Ваш подарок в пункте выдачи»',
+ 'пел «В лесу родилась ёлочка» на мотив гимна Лиги чемпионов',
+ 'сдал бутылки и купил на выручку виноградник в симуляторе фермы',
+ 'выбрал на кассе пакет и начал в него дышать',
+ 'отправил начальнику стикер «спи, мой сладкий кабачок»',
+ 'выгулял пакет с мусором и принёс его обратно',
+ 'прислал в родительский чат гороскоп для пельменей',
+ 'объявил себя самозанятым и весь день занимался собой',
+ 'забронировал столик на двоих и пришёл с тазиком оливье',
+ 'на звонок из будущего ответил «мне неинтересно»',
+ 'повесил на ёлку долги и ждал, пока они осыплются',
+ 'спрятал от детей конфеты и забыл, что детей у него нет',
+ 'загадал под бой курантов пароль от вайфая соседей',
+ 'оформил возврат уходящего года без чека'
+)
+sentences.push(
+ 'отсидеть двое суток в мандарине с видом на батарею',
+ 'найти начало скотча в варежках',
+ 'сопроводить каждую снежинку до места прописки',
+ 'разложить сугроб по алфавиту',
+ 'объяснить голубям принцип работы турникета',
+ 'дождаться ответа оператора в настоящем лесу под настоящую флейту',
+ 'научить холодец команде «замри»',
+ 'выдать квартиру каждой иголке, упавшей с ёлки',
+ 'перевести «Иронию судьбы» на язык микроволновки',
+ 'пройти техосмотр на салазках задним ходом',
+ 'заменить все снежинки в городе на сделанные вручную',
+ 'вернуть в шампанское сбежавшие пузырьки',
+ 'работать вторым подбородком у хомяка до Крещения',
+ 'сводить всех одиноких носков на быстрые свидания',
+ 'протащить декабрь через январь за уши',
+ 'стать крёстным отцом трёх литров кваса',
+ 'вручную прокрутить планету до ближайшей пятницы',
+ 'прочитать каждому пельменю его права перед варкой',
+ 'до марта отвечать на все вопросы звуком открывающейся банки',
+ 'обучить шесть оленей параллельной парковке в центре Москвы',
+ 'прожить неделю по часовому поясу духовки',
+ 'вышить на сугробе пользовательское соглашение',
+ 'сыграть роль снега во всех дворах Краснодара',
+ 'пасти стадо бешеных табуреток до первого тоста',
+ 'разморозить отношения между двумя пачками крабовых палочек',
+ 'надуть каждый шарик на ёлке через макаронину',
+ 'победить бабушку в споре «Кто тут худенький»',
+ 'выступить на утреннике в костюме налогового вычета',
+ 'помыть посуду во всех прошлогодних снах',
+ 'доставить северное сияние в Подольск в ручной клади',
+ 'записать десятичасовой подкаст с немым снеговиком',
+ 'извиниться перед лесом за каждое исполнение песни про ёлочку',
+ 'нести за котом ёлку, пока тот не выберет место',
+ 'провести перепись населения внутри пакета с пакетами',
+ 'завести трактор силой новогоднего настроения',
+ 'сыграть двенадцать ударов курантов на одном чипсе'
+)
+let cases=[],audio,on=true
+try{cases=JSON.parse(localStorage.frostCases||'[]')}catch{}
+$('#count').textContent=cases.length
+function tune(notes){
+ if(!on||!window.AudioContext)return
+ audio??=new AudioContext();audio.resume()
+ notes.forEach((f,i)=>{
+ let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.095
+ o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.034,t);g.gain.exponentialRampToValueAtTime(.0001,t+.19)
+ o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2)
+ })
+}
+$('#sound').onclick=e=>{
+ on=!on;e.currentTarget.setAttribute('aria-pressed',on)
+ $('#waves').setAttribute('d',on?'M14 7q4 4 0 8M17 4q7 7 0 14':'M14 8l6 6m0-6-6 6')
+ tune([660,880])
+}
+const dialog=$('#report'),push=$('#push')
+const subtitle=$('main>p'),intro=subtitle.textContent,verdict=$('#verdict')
+function updateScene(a,b){
+ document.body.classList.toggle('active',level>0)
+ verdict.hidden=!level
+ if(!level){
+  subtitle.textContent=intro
+  $('#scene').style.filter=''
+  push.style.transform=''
+ }else{
+  const bonus=['Гуси','Тазы оливье','Коты','Деды','Подарки','Мандарины','Летающие тарелки']
+  const actions=['отменили гравитацию','заняли Кремль','съели январь','захватили эфир','запустили ещё один Новый год','перезагрузили Вселенную']
+  const event=stages[level-1]||bonus[level%7]+' '+actions[Math.floor(level/7)%6]
+  subtitle.textContent='ХАОС ×'+level+' · '+event
+  verdict.innerHTML='<b>ВЫ ОПРАВДАНЫ · ДЕЛО № '+cases.length+'</b><div>Это Дед Мороз '+crimes[a]+'.</div>Совет белок постановил '+sentences[b]+'.'
+  if(level>=8)$('#scene').style.filter='hue-rotate('+((level-7)*39%360)+'deg)'
+  if(level>=12)push.style.transform='rotate('+Math.sin(level*2)*9+'deg)'
+  if(!reduced){
+   verdict.animate([{transform:'translateY(12px)',opacity:.5},{transform:'none',opacity:1}],{duration:220})
+   if(level>=4)$('#scene').animate([{transform:'scale(1.05) translateX(-1%)'},{transform:'scale(1.04) translateX(1%)'},{transform:'none'}],{duration:280})
+  }
+ }
+ if(reduced)snow(0)
+}
+$('#reset').onclick=()=>{level=0;updateScene();dialog.close();push.focus({preventScroll:true})}
+function show(){
+ $('#title').textContent='АРХИВ ДЕЛ'
+ const box=$('section');box.textContent=cases.length?'':'Пока Дед чист. Жми на кнопку!'
+ for(let i=cases.length-1;i>=0;i--){
+ let [a,b]=cases[i],el=document.createElement('article')
+ el.innerHTML='<b>Дело № '+String(i+1).padStart(3,'0')+'</b><p>Это Дед Мороз '+crimes[a]+'.</p><p>Совет белок постановил '+sentences[b]+'.</p>'
+ box.append(el)
+ }
+ $('#reset').hidden=!level
+ dialog.showModal();dialog.scrollTop=0
+}
+$('#archive').onclick=show
+$('#closeReport').onclick=()=>dialog.close()
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+function pick(list,index){
+ let last=cases.slice(-32),available=list.map((_,i)=>i).filter(i=>!last.some(row=>row[index]===i))
+ return available[Math.floor(Math.random()*available.length)]
+}
+push.onclick=()=>{
+ if(push.classList.contains('down')||dialog.open)return
+ push.classList.add('down')
+ if(!level)started=performance.now()
+ level++
+ tune([196,392,523,659,784,1046].map((f,i)=>f*(1+Math.min(level,20)*.012)*(level>6&&i%2?.5:1)))
+ cases.push([pick(crimes,0),pick(sentences,1)])
+ try{localStorage.frostCases=JSON.stringify(cases)}catch{}
+ $('#count').textContent=cases.length
+ updateScene(...cases.at(-1))
+ setTimeout(()=>push.classList.remove('down'),180)
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!dialog.open&&!e.target.closest('.ctrl')){
+ e.preventDefault();if(!e.repeat)push.click()
+ }
+})
+</script>
+</html>
